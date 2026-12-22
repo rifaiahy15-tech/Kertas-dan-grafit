@@ -1,0 +1,8 @@
+{
+  "name": "Kertas \u0026 Grafit",
+  "description": "Simulasi menulis dan menggambar di buku 3D realistis dengan animasi membalik halaman, variasi buku, tekstur kertas, dan efek suara sintetis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
