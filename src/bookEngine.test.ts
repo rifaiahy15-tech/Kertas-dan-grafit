@@ -1020,5 +1020,56 @@ test('desk lamp SpotLight shadow near plane clears shade mouth, wrist, and 3-bar
   assert.ok(rig.boundedSpotDistance > rig.maxDeskSlantDist, 'Spot distance must still cover the full desk oval');
 });
 
+test('stripSpotAndPointLightsFromLightsChunk removes direct SpotLight and PointLight blocks while keeping directional and hemi lighting', async () => {
+  const { stripSpotAndPointLightsFromLightsChunk } = await import('./bookEngine.ts');
+
+  const multilineSample = [
+    'IncidentLight directLight;',
+    '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )',
+    '  PointLight pointLight;',
+    '  #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0',
+    '    PointLightShadow pointLightShadow;',
+    '  #endif',
+    '  RE_Direct( directLight );',
+    '#endif',
+    '#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )',
+    '  SpotLight spotLight;',
+    '  #if ( SPOT_LIGHT_MAP_INDEX < NUM_SPOT_LIGHT_MAPS )',
+    '    directLight.color *= 1.0;',
+    '  #elif ( UNROLLED_LOOP_INDEX < NUM_SPOT_LIGHT_SHADOWS )',
+    '    directLight.color *= 1.0;',
+    '  #else',
+    '    directLight.color *= 1.0;',
+    '  #endif',
+    '  #if defined( USE_SHADOWMAP )',
+    '    directLight.color *= 1.0;',
+    '  #endif',
+    '  RE_Direct( directLight );',
+    '#endif',
+    '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )',
+    '  DirectionalLight directionalLight;',
+    '#endif',
+    '#if ( NUM_HEMI_LIGHTS > 0 ) && defined( RE_IndirectDiffuse )',
+    '  HemisphereLight hemiLight;',
+    '#endif',
+  ].join('\n');
+
+  const strippedMultiline = stripSpotAndPointLightsFromLightsChunk(multilineSample);
+  assert.ok(!strippedMultiline.includes('NUM_POINT_LIGHTS'), 'Must strip NUM_POINT_LIGHTS block');
+  assert.ok(!strippedMultiline.includes('NUM_SPOT_LIGHTS'), 'Must strip NUM_SPOT_LIGHTS block');
+  assert.ok(!strippedMultiline.includes('SpotLight spotLight'), 'Must strip spotLight loop body');
+  assert.ok(strippedMultiline.includes('IncidentLight directLight;'), 'Must preserve directLight declaration');
+  assert.ok(strippedMultiline.includes('NUM_DIR_LIGHTS'), 'Must keep directional lights for room keyLight/rimLight');
+  assert.ok(strippedMultiline.includes('NUM_HEMI_LIGHTS'), 'Must keep hemisphere lights for ambient lighting');
+
+  const minifiedSample = multilineSample.replace(/\s*\n\s*/g, '');
+  const strippedMinified = stripSpotAndPointLightsFromLightsChunk(minifiedSample);
+  assert.ok(!strippedMinified.includes('NUM_POINT_LIGHTS'), 'Minified: must strip NUM_POINT_LIGHTS');
+  assert.ok(!strippedMinified.includes('NUM_SPOT_LIGHTS'), 'Minified: must strip NUM_SPOT_LIGHTS');
+  assert.ok(strippedMinified.includes('IncidentLight directLight;'), 'Minified: must preserve directLight');
+  assert.ok(strippedMinified.includes('#if ( NUM_DIR_LIGHTS > 0 )'), 'Minified: must preserve NUM_DIR_LIGHTS');
+  assert.ok(strippedMinified.includes('#if ( NUM_HEMI_LIGHTS > 0 )'), 'Minified: must preserve NUM_HEMI_LIGHTS');
+});
+
 
 

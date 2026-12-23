@@ -1779,5 +1779,46 @@ export function nextPatchCanvasSize(currentSize: number, requiredSize: number, s
   const needed = Math.max(step, Math.ceil(requiredSize / step) * step);
   return currentSize >= needed ? currentSize : needed;
 }
+/**
+ * Strips direct PointLight and SpotLight evaluation blocks from Three.js `lights_fragment_begin`
+ * shader source so desk lamp fixture materials (outer shade/corot, capsule dome, collar, switch,
+ * spring arms, and cord) never receive self-illumination or top-of-corot glowing highlights from
+ * the lamp's own recessed SpotLights (`lampSpot`, `lampSpotCore`) or `lampPool` PointLight,
+ * while preserving `keyLight`, `rimLight`, `hemiLight`, and environment IBL untouched.
+ * Works identically on multiline and minified single-line GLSL shader chunks.
+ */
+export function stripSpotAndPointLightsFromLightsChunk(lightsFragmentBegin: string): string {
+  let result = lightsFragmentBegin;
+  const headerRe =
+    /#\s*if\s*\(\s*NUM_(?:POINT|SPOT)_LIGHTS\s*>\s*0\s*\)\s*&&\s*defined\s*\(\s*RE_Direct\s*\)/g;
+  const directiveRe = /#\s*(?:ifdef|ifndef|if(?![a-zA-Z0-9_])|endif)/g;
 
+  while (true) {
+    headerRe.lastIndex = 0;
+    const headerMatch = headerRe.exec(result);
+    if (!headerMatch) break;
 
+    const startIdx = headerMatch.index;
+    directiveRe.lastIndex = startIdx + headerMatch[0].length;
+    let depth = 1;
+    let endIdx = -1;
+
+    let dirMatch: RegExpExecArray | null;
+    while ((dirMatch = directiveRe.exec(result)) !== null) {
+      if (/#\s*endif\b/.test(dirMatch[0])) {
+        depth--;
+        if (depth === 0) {
+          endIdx = dirMatch.index + dirMatch[0].length;
+          break;
+        }
+      } else {
+        depth++;
+      }
+    }
+
+    if (endIdx < 0) break;
+    result = result.slice(0, startIdx) + result.slice(endIdx);
+  }
+
+  return result;
+}
